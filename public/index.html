@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Vendas | Jerônimo Candinho</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- jsPDF & html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+          apiKey: "AIzaSyAHkAh-VaGCHwZN0K3wz6w2urslN_k4eJM",
+          authDomain: "controle-bazar.firebaseapp.com",
+          projectId: "controle-bazar",
+          storageBucket: "controle-bazar.appspot.com",
+          messagingSenderId: "88567568535",
+          appId: "1:88567568535:web:8512870a1ed58f3b3bb1d2"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        window.firebase = { auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, updateDoc, serverTimestamp };
+    </script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-green: #6B7A3D;
+            --darker-green: #5a6834;
+            --grape-purple: #4d2d52;
+            --background-soft: #fbfaf6;
+            --card-bg: #ffffff;
+            --text-dark: #2d3748;
+            --text-light: #718096;
+            --border-color: #e2e8f0;
+        }
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: var(--background-soft); 
+            color: var(--text-dark); 
+            overflow-x: hidden; /* FIX: Impede a rolagem horizontal em toda a página */
+        }
+        .active-tab { color: var(--primary-green); border-color: var(--primary-green); font-weight: 600; }
+        .tab-button:hover { color: var(--darker-green); }
+        .btn-primary { background-color: var(--primary-green); color: white; transition: background-color 0.2s; font-weight: 600; }
+        .btn-primary:hover { background-color: var(--darker-green); }
+        .btn-secondary { background-color: var(--grape-purple); color: white; transition: background-color 0.2s; }
+        .btn-secondary:hover { background-color: #3b223f; }
+        .input-focus:focus, .select-focus:focus { --tw-ring-color: var(--primary-green); border-color: var(--primary-green); }
+        .shadow-custom { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05); }
+        .table-responsive-container { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .table-header-sticky th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f7fafc; 
+        }
+        .modal-backdrop {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Tela de Login / Cadastro -->
+    <div id="auth-container" class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-md w-full space-y-8">
+            <div>
+                <img class="mx-auto h-24 w-auto" src="logo.png" alt="Logo" onerror="this.style.display='none'">
+                <h2 id="auth-title" class="mt-6 text-center text-3xl font-extrabold text-gray-900">Acesse sua conta</h2>
+            </div>
+            <form id="login-form" class="mt-8 space-y-6">
+                <div class="rounded-md shadow-sm -space-y-px">
+                    <div id="name-field-container" class="hidden">
+                        <input id="signup-name" type="text" class="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-[var(--primary-green)] focus:border-[var(--primary-green)] sm:text-sm" placeholder="Nome Completo">
+                    </div>
+                    <div><input id="login-email" type="email" autocomplete="email" required class="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-[var(--primary-green)] focus:border-[var(--primary-green)] sm:text-sm" placeholder="Email"></div>
+                    <div><input id="login-password" type="password" autocomplete="current-password" required class="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-[var(--primary-green)] focus:border-[var(--primary-green)] sm:text-sm" placeholder="Senha"></div>
+                </div>
+                <p id="auth-error" class="text-red-500 text-sm hidden"></p>
+                <div>
+                    <button id="auth-button" type="submit" class="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-[var(--primary-green)] hover:bg-[var(--darker-green)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--primary-green)]">Entrar</button>
+                </div>
+            </form>
+            <p class="mt-2 text-center text-sm text-gray-600">
+                <span id="auth-switch-text">Não tem uma conta?</span>
+                <a href="#" id="show-signup" class="font-medium text-[var(--primary-green)] hover:text-[var(--darker-green)]">Cadastre-se</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- Aplicação Principal (escondida por padrão) -->
+    <div id="app-container" class="hidden container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
+        <header class="mb-8 flex flex-col sm:flex-row items-center justify-between pb-4 border-b border-[var(--border-color)]">
+            <div class="flex items-center space-x-4 mb-4 sm:mb-0">
+                <img src="logo.png" alt="Logo Jerônimo Candinho" class="h-16 w-16 rounded-full object-cover" onerror="this.style.display='none'">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-center sm:text-left" style="color: var(--primary-green);">Painel de Vendas</h1>
+                    <p id="user-email" style="color: var(--text-light);" class="mt-1 text-sm text-center sm:text-left"></p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                 <button id="export-pdf-btn" class="btn-secondary text-sm font-semibold py-2 px-3 rounded-md flex items-center space-x-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd" /></svg>
+                    <span>PDF</span>
+                </button>
+                <button id="logout-btn" class="text-gray-500 hover:text-[var(--primary-green)] text-sm font-semibold py-2 px-3 rounded-md flex items-center space-x-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clip-rule="evenodd" /></svg>
+                    <span>Sair</span>
+                </button>
+            </div>
+        </header>
+        
+        <!-- Conteúdo da Aplicação -->
+        <div id="main-content">
+             <div class="mb-6 border-b" style="border-color: var(--border-color);">
+                <nav class="flex flex-wrap gap-x-6 gap-y-2" aria-label="Tabs">
+                    <button id="tab-lancamentos" class="tab-button active-tab py-3 px-1 border-b-2 font-medium text-sm transition-colors duration-200">
+                        Lançamentos
+                    </button>
+                    <button id="tab-dashboard-diario" class="tab-button text-gray-500 hover:border-gray-300 py-3 px-1 border-b-2 font-medium text-sm transition-colors duration-200">
+                        Dashboard Diário
+                    </button>
+                    <button id="tab-dashboard-mensal" class="tab-button text-gray-500 hover:border-gray-300 py-3 px-1 border-b-2 font-medium text-sm transition-colors duration-200">
+                        Dashboard Mensal
+                    </button>
+                </nav>
+            </div>
+
+            <main>
+                <!-- Tela de Lançamentos -->
+                <div id="view-lancamentos" class="view">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    
+                    <div class="lg:col-span-1">
+                        <div class="bg-[var(--card-bg)] p-6 rounded-xl shadow-custom">
+                            <h2 class="text-xl font-semibold mb-4 text-[var(--text-dark)]">Adicionar Nova Venda</h2>
+                            <form id="venda-form" class="space-y-4">
+                                <div>
+                                    <label for="data" class="block text-sm font-medium text-[var(--text-light)]">Data</label>
+                                    <input type="date" id="data" name="data" required class="input-focus mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm">
+                                </div>
+                                <div>
+                                    <label for="descricao" class="block text-sm font-medium text-[var(--text-light)]">Descrição (Opcional)</label>
+                                    <input type="text" id="descricao" name="descricao" class="input-focus mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm" placeholder="Itens da venda">
+                                </div>
+                                 <div>
+                                    <label for="categoria" class="block text-sm font-medium text-[var(--text-light)]">Categoria</label>
+                                    <select id="categoria" name="categoria" required class="select-focus mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-1 sm:text-sm rounded-md">
+                                    </select>
+                                </div>
+                                <div id="nova-categoria-div" class="hidden space-y-2 pt-2">
+                                    <label for="nova-categoria-input" class="block text-sm font-medium text-[var(--text-dark)]">Nome da Nova Categoria</label>
+                                    <div class="flex space-x-2">
+                                        <input type="text" id="nova-categoria-input" class="input-focus block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm" placeholder="Ex: Brinquedos">
+                                        <button type="button" id="salvar-categoria-btn" class="btn-primary px-4 rounded-md text-sm">Salvar</button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="valor" class="block text-sm font-medium text-[var(--text-light)]">Valor (R$)</label>
+                                    <input type="number" id="valor" name="valor" step="0.01" min="0.01" required class="input-focus mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm" placeholder="15.50">
+                                </div>
+                                <div>
+                                    <label for="pagamento" class="block text-sm font-medium text-[var(--text-light)]">Forma de Pagamento</label>
+                                    <select id="pagamento" name="pagamento" required class="select-focus mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-1 sm:text-sm rounded-md">
+                                        <option>Crédito</option> <option>Débito</option> <option>PIX</option> <option>Dinheiro</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="vendaGrupo" class="block text-sm font-medium text-[var(--text-light)]">Venda no Grupo?</label>
+                                    <select id="vendaGrupo" name="vendaGrupo" required class="select-focus mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-1 sm:text-sm rounded-md">
+                                        <option>Não</option> <option>Sim</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="w-full btn-primary font-semibold py-2.5 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--primary-green)]">
+                                    Adicionar Venda
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <div class="bg-[var(--card-bg)] rounded-xl shadow-custom overflow-hidden">
+                            <div class="p-6 border-b border-[var(--border-color)] flex flex-col sm:flex-row justify-between sm:items-center">
+                                <h2 class="text-xl font-semibold text-[var(--text-dark)] mb-2 sm:mb-0">Histórico de Vendas</h2>
+                                <div class="flex items-center space-x-2">
+                                     <label for="history-date-filter" class="text-sm font-medium text-[var(--text-light)]">Mostrar dia:</label>
+                                     <input type="date" id="history-date-filter" class="input-focus px-3 py-1 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm">
+                                </div>
+                            </div>
+                            <div class="max-h-[550px] overflow-y-auto">
+                                <div class="table-responsive-container">
+                                    <table class="min-w-full divide-y divide-[var(--border-color)]">
+                                        <thead class="bg-gray-50 table-header-sticky">
+                                            <tr>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Vendedor</th>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Categoria</th>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Pagamento</th>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Grupo?</th>
+                                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Valor</th>
+                                                <th scope="col" class="relative px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Ações</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="vendas-table-body" class="bg-white divide-y divide-[var(--border-color)]"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                             <div id="empty-state" class="text-center p-12 text-[var(--text-light)] hidden">
+                                <p>Nenhuma venda registrada para este dia.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                </div>
+
+                <!-- Daily Dashboard View -->
+                <div id="view-dashboard-diario" class="view hidden">
+                    <div id="pdf-content-diario">
+                        <div class="bg-[var(--card-bg)] p-4 rounded-xl shadow-custom mb-6 flex flex-col sm:flex-row justify-between items-center">
+                            <div class="mb-4 sm:mb-0">
+                                <h2 class="text-xl font-semibold text-[var(--text-dark)]">Dashboard Diário</h2>
+                                <p class="text-sm text-[var(--text-light)]">Resumo de performance do dia selecionado.</p>
+                            </div>
+                            <div>
+                                <label for="daily-date-filter" class="block text-sm font-medium text-[var(--text-light)] mb-1 text-right">Selecione o Dia</label>
+                                <input type="date" id="daily-date-filter" name="daily-date-filter" class="input-focus block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                            <div class="bg-[var(--card-bg)] p-5 rounded-xl shadow-custom">
+                                <h3 class="text-sm font-medium text-[var(--text-light)] truncate">Venda Total do Dia</h3>
+                                <p id="kpi-venda-dia" class="mt-1 text-3xl font-semibold text-[var(--primary-green)]">R$ 0,00</p>
+                            </div>
+                            <div class="bg-[var(--card-bg)] p-5 rounded-xl shadow-custom">
+                                <h3 class="text-sm font-medium text-[var(--text-light)] truncate">Ticket Médio do Dia</h3>
+                                <p id="kpi-ticket-medio-dia" class="mt-1 text-3xl font-semibold text-[var(--text-dark)]">R$ 0,00</p>
+                            </div>
+                            <div class="bg-[var(--card-bg)] p-5 rounded-xl shadow-custom">
+                                <h3 class="text-sm font-medium text-[var(--text-light)] truncate">Vendas no Dia (Nº)</h3>
+                                <p id="kpi-total-vendas-dia" class="mt-1 text-3xl font-semibold text-[var(--text-dark)]">0</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8 mb-8">
+                             <div class="lg:col-span-3 bg-[var(--card-bg)] p-6 rounded-xl shadow-custom">
+                                <h3 class="text-lg font-medium text-[var(--text-dark)] mb-4">Vendas por Categoria (Dia)</h3>
+                                <div class="relative h-96"> <canvas id="categoriaChartDia"></canvas> </div>
+                            </div>
+                            <div class="lg:col-span-2 bg-[var(--card-bg)] p-6 rounded-xl shadow-custom flex flex-col">
+                                <h3 class="text-lg font-medium text-[var(--text-dark)] mb-4">Pagamentos (Dia)</h3>
+                                <div class="relative h-48 w-48 mx-auto mb-4"> <canvas id="pagamentoChartDia"></canvas> </div>
+                                <div id="legend-pagamento-dia" class="space-y-3 mt-auto"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-[var(--card-bg)] p-6 rounded-xl shadow-custom">
+                            <h3 class="text-lg font-medium text-[var(--text-dark)] mb-4">Desempenho por Vendedor (Dia)</h3>
+                            <div class="relative h-96"> <canvas id="vendedorChartDia"></canvas> </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monthly Dashboard View -->
+                <div id="view-dashboard-mensal" class="view hidden">
+                    <div id="pdf-content-mensal">
+                        <div class="bg-[var(--card-bg)] p-4 rounded-xl shadow-custom mb-6 flex flex-col sm:flex-row justify-between items-center">
+                            <div class="mb-4 sm:mb-0">
+                                <h2 class="text-xl font-semibold text-[var(--text-dark)]">Dashboard Mensal</h2>
+                                <p class="text-sm text-[var(--text-light)]">Resumo de performance do mês selecionado.</p>
+                            </div>
+                            <div>
+                                <label for="mes-filtro" class="block text-sm font-medium text-[var(--text-light)] mb-1 text-right">Selecione o Mês</label>
+                                <input type="month" id="mes-filtro" name="mes-filtro" class="input-focus block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                            <div class="bg-[var(--card-bg)] p-5 rounded-xl shadow-custom">
+                                <h3 class="text-sm font-medium text-[var(--text-light)] truncate">Venda Total Acumulada</h3>
+                                <p id="kpi-venda-total" class="mt-1 text-3xl font-semibold text-[var(--primary-green)]">R$ 0,00</p>
+                            </div>
+                            <div class="bg-[var(--card-bg)] p-5 rounded-xl shadow-custom">
+                                <h3 class="text-sm font-medium text-[var(--text-light)] truncate">Ticket Médio</h3>
+                                <p id="kpi-ticket-medio" class="mt-1 text-3xl font-semibold text-[var(--text-dark)]">R$ 0,00</p>
+                            </div>
+                            <div class="bg-[var(--card-bg)] p-5 rounded-xl shadow-custom">
+                                <h3 class="text-sm font-medium text-[var(--text-light)] truncate">Total de Vendas (Nº)</h3>
+                                <p id="kpi-total-vendas" class="mt-1 text-3xl font-semibold text-[var(--text-dark)]">0</p>
+                            </div>
+                        </div>
+        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                            <div class="bg-white p-5 rounded-xl shadow-custom">
+                                 <h3 class="text-lg font-medium text-gray-800 mb-4">Vendas Bazar (Geral)</h3>
+                                 <p id="kpi-vendas-bazar" class="mt-1 text-3xl font-semibold text-[var(--text-dark)]">R$ 0,00</p>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl shadow-custom">
+                                <h3 class="text-lg font-medium text-gray-800 mb-4">Vendas no Grupo</h3>
+                                 <p id="kpi-vendas-grupo" class="mt-1 text-3xl font-semibold text-[var(--text-dark)]">R$ 0,00</p>
+                            </div>
+                        </div>
+        
+                        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8 mb-8">
+                            <div class="lg:col-span-3 bg-[var(--card-bg)] p-6 rounded-xl shadow-custom">
+                                <h3 class="text-lg font-medium text-[var(--text-dark)] mb-4">Vendas Diárias do Mês</h3>
+                                <div class="relative h-96"> <canvas id="vendasDiariasChart"></canvas> </div>
+                            </div>
+                            <div class="lg:col-span-2 bg-[var(--card-bg)] p-6 rounded-xl shadow-custom flex flex-col">
+                                <h3 class="text-lg font-medium text-[var(--text-dark)] mb-4">Distribuição por Pagamento</h3>
+                                <div class="relative h-48 w-48 mx-auto mb-4"> <canvas id="pagamentoChartMes"></canvas> </div>
+                                <div id="legend-pagamento-mes" class="space-y-3 mt-auto"></div>
+                            </div>
+                        </div>
+        
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <div class="bg-[var(--card-bg)] p-6 rounded-xl shadow-custom">
+                                <h3 class="text-lg font-medium text-[var(--text-dark)] mb-4">Vendas por Categoria</h3>
+                                <div class="relative h-96"> <canvas id="categoriaChartMes"></canvas> </div>
+                            </div>
+                             <div class="bg-[var(--card-bg)] p-6 rounded-xl shadow-custom">
+                                <h3 class="text-lg font-medium text-[var(--text-dark)] mb-4">Desempenho por Vendedor</h3>
+                                <div class="relative h-96"> <canvas id="vendedorChartMes"></canvas> </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <!-- Modal para Editar Venda -->
+    <div id="edit-sale-modal" class="modal-backdrop hidden">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg m-4 p-6 space-y-4">
+            <h2 class="text-xl font-semibold text-[var(--text-dark)]">Editar Venda</h2>
+            <form id="edit-venda-form" class="space-y-4">
+                <input type="hidden" id="edit-venda-id">
+                <div>
+                    <label for="edit-data" class="block text-sm font-medium text-[var(--text-light)]">Data</label>
+                    <input type="date" id="edit-data" required class="input-focus mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm">
+                </div>
+                <div>
+                    <label for="edit-descricao" class="block text-sm font-medium text-[var(--text-light)]">Descrição</label>
+                    <input type="text" id="edit-descricao" class="input-focus mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm">
+                </div>
+                <div>
+                    <label for="edit-categoria" class="block text-sm font-medium text-[var(--text-light)]">Categoria</label>
+                    <select id="edit-categoria" required class="select-focus mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-1 sm:text-sm rounded-md"></select>
+                </div>
+                <div>
+                    <label for="edit-valor" class="block text-sm font-medium text-[var(--text-light)]">Valor (R$)</label>
+                    <input type="number" id="edit-valor" step="0.01" min="0.01" required class="input-focus mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 sm:text-sm">
+                </div>
+                <div>
+                    <label for="edit-pagamento" class="block text-sm font-medium text-[var(--text-light)]">Forma de Pagamento</label>
+                    <select id="edit-pagamento" required class="select-focus mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-1 sm:text-sm rounded-md">
+                        <option>Crédito</option> <option>Débito</option> <option>PIX</option> <option>Dinheiro</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="edit-vendaGrupo" class="block text-sm font-medium text-[var(--text-light)]">Venda no Grupo?</label>
+                    <select id="edit-vendaGrupo" required class="select-focus mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-1 sm:text-sm rounded-md">
+                        <option>Não</option> <option>Sim</option>
+                    </select>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" id="cancel-edit-btn" class="bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-md hover:bg-gray-300">Cancelar</button>
+                    <button type="submit" class="btn-primary font-semibold py-2 px-4 rounded-md">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        document.addEventListener('DOMContentLoaded', () => {
+            const { auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, doc, setDoc, getDoc, onSnapshot, collection, addDoc, deleteDoc, query, updateDoc, serverTimestamp } = window.firebase;
+            
+            // --- DOM Elements ---
+            const authContainer = document.getElementById('auth-container');
+            const appContainer = document.getElementById('app-container');
+            const loginForm = document.getElementById('login-form');
+            const authTitle = document.getElementById('auth-title');
+            const nameFieldContainer = document.getElementById('name-field-container');
+            const signupName = document.getElementById('signup-name');
+            const loginEmail = document.getElementById('login-email');
+            const loginPassword = document.getElementById('login-password');
+            const showSignup = document.getElementById('show-signup');
+            const authSwitchText = document.getElementById('auth-switch-text');
+            const authButton = document.getElementById('auth-button');
+            const authError = document.getElementById('auth-error');
+            const logoutBtn = document.getElementById('logout-btn');
+            const userEmailDisplay = document.getElementById('user-email');
+            const form = document.getElementById('venda-form');
+            const tableBody = document.getElementById('vendas-table-body');
+            const emptyState = document.getElementById('empty-state');
+            const historyDateFilter = document.getElementById('history-date-filter');
+
+            // Tabs and Views
+            const tabLancamentos = document.getElementById('tab-lancamentos');
+            const tabDashboardDiario = document.getElementById('tab-dashboard-diario');
+            const tabDashboardMensal = document.getElementById('tab-dashboard-mensal');
+            const viewLancamentos = document.getElementById('view-lancamentos');
+            const viewDashboardDiario = document.getElementById('view-dashboard-diario');
+            const viewDashboardMensal = document.getElementById('view-dashboard-mensal');
+            
+            // Dashboard Elements
+            const mesFiltro = document.getElementById('mes-filtro');
+            const dailyDateFilter = document.getElementById('daily-date-filter');
+            const exportPdfBtn = document.getElementById('export-pdf-btn');
+            
+            // Edit Modal Elements
+            const editSaleModal = document.getElementById('edit-sale-modal');
+            const editVendaForm = document.getElementById('edit-venda-form');
+            const cancelEditBtn = document.getElementById('cancel-edit-btn');
+            const editCategoriaSelect = document.getElementById('edit-categoria');
+
+            // Categoria Elements
+            const categoriaSelect = document.getElementById('categoria');
+            const novaCategoriaDiv = document.getElementById('nova-categoria-div');
+            const novaCategoriaInput = document.getElementById('nova-categoria-input');
+            const salvarCategoriaBtn = document.getElementById('salvar-categoria-btn');
+
+            // --- State ---
+            let allVendas = []; 
+            let categorias = [];
+            let unsubscribeVendas = null;
+            let unsubscribeCategorias = null;
+            let currentUser = null;
+            let selectedHistoryDate = new Date().toISOString().split('T')[0];
+            
+            let chartInstances = {};
+
+            const BAZAR_ID = "shared_bazar_data";
+
+            // --- Auth Logic ---
+            onAuthStateChanged(auth, user => {
+                if (user) {
+                    currentUser = user;
+                    authContainer.classList.add('hidden');
+                    appContainer.classList.remove('hidden');
+                    userEmailDisplay.textContent = `Logado como: ${user.displayName || user.email}`;
+                    initializeAppLogic();
+                } else {
+                    currentUser = null;
+                    authContainer.classList.remove('hidden');
+                    appContainer.classList.add('hidden');
+                    if (unsubscribeVendas) unsubscribeVendas();
+                    if (unsubscribeCategorias) unsubscribeCategorias();
+                }
+            });
+            
+            loginForm.addEventListener('submit', e => {
+                e.preventDefault();
+                const email = loginEmail.value;
+                const password = loginPassword.value;
+                const name = signupName.value;
+                authError.classList.add('hidden');
+                
+                if (showSignup.textContent === 'Faça login') { // Signup mode
+                    if (!name) {
+                        authError.textContent = "Por favor, preencha seu nome.";
+                        authError.classList.remove('hidden');
+                        return;
+                    }
+                    createUserWithEmailAndPassword(auth, email, password)
+                    .then((userCredential) => updateProfile(userCredential.user, { displayName: name }))
+                    .catch(error => {
+                        authError.textContent = "Erro ao cadastrar. Verifique os dados (senha precisa de 6+ caracteres).";
+                        authError.classList.remove('hidden');
+                    });
+                } else { // Login mode
+                    signInWithEmailAndPassword(auth, email, password)
+                    .catch(error => {
+                        authError.textContent = "E-mail ou senha inválidos.";
+                        authError.classList.remove('hidden');
+                    });
+                }
+            });
+
+            showSignup.addEventListener('click', e => {
+                e.preventDefault();
+                const isLoginMode = showSignup.textContent === 'Cadastre-se';
+                authTitle.textContent = isLoginMode ? 'Crie sua conta' : 'Acesse sua conta';
+                authButton.textContent = isLoginMode ? 'Cadastrar' : 'Entrar';
+                authSwitchText.textContent = isLoginMode ? 'Já tem uma conta?' : 'Não tem uma conta?';
+                showSignup.textContent = isLoginMode ? 'Faça login' : 'Cadastre-se';
+                nameFieldContainer.classList.toggle('hidden', !isLoginMode);
+                loginEmail.classList.toggle('rounded-t-md', !isLoginMode);
+                authError.classList.add('hidden');
+            });
+
+            logoutBtn.addEventListener('click', () => signOut(auth));
+
+            // --- Main App Logic ---
+            async function initializeAppLogic() {
+                const bazarDocRef = doc(db, 'bazar', BAZAR_ID);
+                const docSnap = await getDoc(bazarDocRef);
+                if (!docSnap.exists()) {
+                    try {
+                        await setDoc(bazarDocRef, { categorias: ['Roupas', 'Artesanato', 'Alimentos', 'Livros', 'Outros'] });
+                    } catch (error) { console.error("Erro ao criar documento inicial:", error); }
+                }
+
+                unsubscribeCategorias = onSnapshot(bazarDocRef, (doc) => {
+                    categorias = (doc.exists() && doc.data().categorias) ? doc.data().categorias : ['Roupas', 'Artesanato', 'Alimentos', 'Livros', 'Outros'];
+                    renderCategorias(null, categoriaSelect);
+                    renderCategorias(null, editCategoriaSelect, false);
+                });
+
+                const vendasCollectionRef = collection(db, 'bazar', BAZAR_ID, 'vendas');
+                unsubscribeVendas = onSnapshot(query(vendasCollectionRef), (snapshot) => {
+                    allVendas = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderTable();
+                    updateAllDashboards();
+                });
+                
+                setDefaultDates();
+                switchTab('lancamentos');
+            }
+            
+            // --- Utils ---
+            const formatCurrency = (value) => value != null ? value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'R$ 0,00';
+            
+            // --- Rendering ---
+            const renderCategorias = (selectAfterAdding = null, targetSelect, allowAddNew = true) => {
+                if (!targetSelect) return;
+                const currentValue = targetSelect.value;
+                targetSelect.innerHTML = '';
+                categorias.forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat;
+                    option.textContent = cat;
+                    targetSelect.appendChild(option);
+                });
+                if (allowAddNew) {
+                    const addOption = document.createElement('option');
+                    addOption.value = 'add_new';
+                    addOption.textContent = '✚ Adicionar Nova...';
+                    targetSelect.appendChild(addOption);
+                }
+
+                if (selectAfterAdding) targetSelect.value = selectAfterAdding;
+                else if (categorias.includes(currentValue)) targetSelect.value = currentValue;
+            };
+
+            const renderTable = () => {
+                const vendasDoDia = allVendas.filter(v => v.data === selectedHistoryDate);
+                tableBody.innerHTML = '';
+                
+                const tableContainer = tableBody.closest('.table-responsive-container');
+                emptyState.classList.toggle('hidden', vendasDoDia.length > 0);
+                if(tableContainer) tableContainer.classList.toggle('hidden', vendasDoDia.length === 0);
+                
+                const sortedVendas = [...vendasDoDia].sort((a, b) => {
+                    const timeA = a.timestamp ? a.timestamp.toMillis() : 0;
+                    const timeB = b.timestamp ? b.timestamp.toMillis() : 0;
+                    return timeB - timeA;
+                });
+                
+                sortedVendas.forEach((venda) => {
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-50';
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 truncate" title="${venda.vendedor || ''}">${venda.vendedor || 'N/A'}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${venda.categoria}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${venda.pagamento}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${venda.vendaGrupo}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800 text-right font-medium">${formatCurrency(venda.valor)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-4">
+                            <button data-id="${venda.id}" class="edit-btn text-blue-600 hover:text-blue-800 font-semibold">Editar</button>
+                            <button data-id="${venda.id}" class="delete-btn text-red-500 hover:text-red-700 font-semibold">Excluir</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            };
+
+            function updateAllDashboards() {
+                updateDashboardDiario();
+                updateDashboardMensal();
+            }
+            
+            const updateDashboardDiario = () => {
+                if (!dailyDateFilter.value) return;
+                const vendasFiltradas = allVendas.filter(v => v.data === dailyDateFilter.value);
+
+                const vendaTotal = vendasFiltradas.reduce((sum, v) => sum + v.valor, 0);
+                const totalVendas = vendasFiltradas.length;
+                const ticketMedio = totalVendas > 0 ? vendaTotal / totalVendas : 0;
+                
+                document.getElementById('kpi-venda-dia').textContent = formatCurrency(vendaTotal);
+                document.getElementById('kpi-ticket-medio-dia').textContent = formatCurrency(ticketMedio);
+                document.getElementById('kpi-total-vendas-dia').textContent = totalVendas;
+                
+                updateDashboardCharts(vendasFiltradas, 'Dia');
+            };
+
+            const updateDashboardMensal = () => {
+                if (!mesFiltro.value) return;
+                const [year, month] = mesFiltro.value.split('-');
+                const vendasFiltradas = allVendas.filter(v => v.data && v.data.startsWith(`${year}-${month}`));
+
+                const vendaTotal = vendasFiltradas.reduce((sum, v) => sum + v.valor, 0);
+                const totalVendas = vendasFiltradas.length;
+                const ticketMedio = totalVendas > 0 ? vendaTotal / totalVendas : 0;
+                
+                document.getElementById('kpi-venda-total').textContent = formatCurrency(vendaTotal);
+                document.getElementById('kpi-ticket-medio').textContent = formatCurrency(ticketMedio);
+                document.getElementById('kpi-total-vendas').textContent = totalVendas;
+                
+                const vendasGrupo = vendasFiltradas.filter(v => v.vendaGrupo === 'Sim').reduce((sum, v) => sum + v.valor, 0);
+                const vendasBazar = vendasFiltradas.filter(v => v.vendaGrupo === 'Não').reduce((sum, v) => sum + v.valor, 0);
+                document.getElementById('kpi-vendas-bazar').textContent = formatCurrency(vendasBazar);
+                document.getElementById('kpi-vendas-grupo').textContent = formatCurrency(vendasGrupo);
+                
+                updateDashboardCharts(vendasFiltradas, 'Mes');
+                updateMonthlySalesChart(vendasFiltradas, year, month);
+            };
+
+            function updateDashboardCharts(vendasFiltradas, suffix) {
+                const totaisPagamento = ['Crédito', 'Débito', 'PIX', 'Dinheiro'].map(tipo => 
+                    vendasFiltradas.filter(v => v.pagamento === tipo).reduce((sum, v) => sum + v.valor, 0)
+                );
+
+                const legendContainer = document.getElementById(`legend-pagamento-${suffix.toLowerCase()}`);
+                if (legendContainer) {
+                    legendContainer.innerHTML = '';
+                    const paymentMethods = ['Crédito', 'Débito', 'PIX', 'Dinheiro'];
+                    const paymentColors = [getChartColors().primaryGreen, getChartColors().grapePurple, getChartColors().lightAccent, '#d1d5db'];
+                    paymentMethods.forEach((tipo, i) => {
+                        legendContainer.innerHTML += `
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-2" style="background-color: ${paymentColors[i]};"></span>${tipo}</span>
+                                <span class="font-semibold">${formatCurrency(totaisPagamento[i])}</span>
+                            </div>`;
+                    });
+                }
+                
+                createOrUpdateChart('pagamentoChart' + suffix, { type: 'doughnut', data: { labels: ['Crédito', 'Débito', 'PIX', 'Dinheiro'], datasets: [{ data: totaisPagamento, backgroundColor: [getChartColors().primaryGreen, getChartColors().grapePurple, getChartColors().lightAccent, '#d1d5db'], borderColor: getChartColors().cardBg, borderWidth: 4, hoverOffset: 8 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { display: false } } } });
+                updateGenericBarChart('categoriaChart' + suffix, vendasFiltradas, 'categoria');
+                updateGenericBarChart('vendedorChart' + suffix, vendasFiltradas, 'vendedor');
+            }
+            
+            // --- Charting ---
+            const createOrUpdateChart = (elementId, config) => {
+                const canvas = document.getElementById(elementId);
+                if (!canvas) return; 
+                
+                if (chartInstances[elementId]) {
+                    chartInstances[elementId].destroy();
+                }
+                const ctx = canvas.getContext('2d');
+                chartInstances[elementId] = new Chart(ctx, config);
+            };
+
+            const getChartColors = () => {
+                const rootStyles = getComputedStyle(document.documentElement);
+                return {
+                    primaryGreen: rootStyles.getPropertyValue('--primary-green').trim() || '#6B7A3D',
+                    grapePurple: rootStyles.getPropertyValue('--grape-purple').trim() || '#4d2d52',
+                    lightAccent: rootStyles.getPropertyValue('--light-accent').trim() || '#a89a49',
+                    cardBg: rootStyles.getPropertyValue('--card-bg').trim() || '#ffffff',
+                };
+            };
+            
+            const updateGenericBarChart = (canvasId, salesData, groupBy) => {
+                const colors = getChartColors();
+                const dataGrouped = salesData.reduce((acc, v) => {
+                    const key = v[groupBy] || 'N/A';
+                    acc[key] = (acc[key] || 0) + v.valor;
+                    return acc;
+                }, {});
+
+                const chartLabels = Object.keys(dataGrouped);
+                const chartData = Object.values(dataGrouped);
+                const backgroundColors = [colors.primaryGreen, colors.grapePurple, colors.lightAccent, '#f59e0b', '#6b7280', '#ef4444', '#3b82f6'];
+
+                const config = {
+                    type: 'bar',
+                    data: {
+                        labels: chartLabels,
+                        datasets: [{ 
+                            label: `Vendas por ${groupBy}`, 
+                            data: chartData, 
+                            backgroundColor: chartLabels.map((_, i) => backgroundColors[i % backgroundColors.length]), 
+                            borderRadius: 4 
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { x: { beginAtZero: true } },
+                        plugins: { 
+                            legend: { display: false },
+                            tooltip: { 
+                                callbacks: { 
+                                    label: context => `Total: ${formatCurrency(context.parsed.x)}` 
+                                } 
+                            }
+                        }
+                    }
+                };
+                createOrUpdateChart(canvasId, config);
+            };
+
+            const updateMonthlySalesChart = (vendasFiltradas, year, month) => {
+                const colors = getChartColors();
+                const daysInMonth = new Date(year, month, 0).getDate();
+                const labels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1).padStart(2, '0'));
+                const data = Array(daysInMonth).fill(0);
+                vendasFiltradas.forEach(venda => {
+                    const dayIndex = new Date(venda.data + 'T12:00:00Z').getUTCDate() - 1;
+                    if(dayIndex >= 0 && dayIndex < daysInMonth) {
+                         data[dayIndex] += venda.valor;
+                    }
+                });
+                const config = {
+                    type: 'bar',
+                    data: { labels, datasets: [{ label: 'Vendas Diárias (R$)', data, backgroundColor: colors.primaryGreen, borderRadius: 4 }] },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `Vendas: ${formatCurrency(context.parsed.y)}` } } } }
+                };
+                createOrUpdateChart('vendasDiariasChart', config);
+            };
+            
+            // --- Event Handlers ---
+            const handleFormSubmit = async (e) => {
+                e.preventDefault();
+                if (!currentUser) return;
+                const novaVenda = {
+                    data: form.data.value,
+                    descricao: form.descricao.value,
+                    categoria: form.categoria.value,
+                    valor: parseFloat(form.valor.value),
+                    pagamento: form.pagamento.value,
+                    vendaGrupo: form.vendaGrupo.value,
+                    vendedor: currentUser.displayName || currentUser.email,
+                    timestamp: serverTimestamp()
+                };
+                try {
+                    await addDoc(collection(db, 'bazar', BAZAR_ID, 'vendas'), novaVenda);
+                    form.reset(); setDefaultDates();
+                } catch (error) { console.error("Erro ao salvar venda:", error); alert("Não foi possível salvar a venda."); }
+            };
+            
+            const handleTableClick = (e) => {
+                if (e.target.classList.contains('delete-btn')) {
+                    const vendaId = e.target.dataset.id;
+                    if (confirm('Tem certeza que deseja excluir esta venda?')) {
+                        deleteDoc(doc(db, 'bazar', BAZAR_ID, 'vendas', vendaId))
+                            .catch(error => alert("Erro ao excluir a venda."));
+                    }
+                }
+                if (e.target.classList.contains('edit-btn')) {
+                    const vendaId = e.target.dataset.id;
+                    const venda = allVendas.find(v => v.id === vendaId);
+                    if (venda) {
+                        editVendaForm.querySelector('#edit-venda-id').value = venda.id;
+                        editVendaForm.querySelector('#edit-data').value = venda.data;
+                        editVendaForm.querySelector('#edit-descricao').value = venda.descricao;
+                        editVendaForm.querySelector('#edit-categoria').value = venda.categoria;
+                        editVendaForm.querySelector('#edit-valor').value = venda.valor;
+                        editVendaForm.querySelector('#edit-pagamento').value = venda.pagamento;
+                        editVendaForm.querySelector('#edit-vendaGrupo').value = venda.vendaGrupo;
+                        editSaleModal.classList.remove('hidden');
+                    }
+                }
+            };
+
+            const handleUpdateSubmit = async (e) => {
+                e.preventDefault();
+                const vendaId = editVendaForm.querySelector('#edit-venda-id').value;
+                if (!vendaId) return;
+                const vendaAtualizada = {
+                    data: editVendaForm.querySelector('#edit-data').value,
+                    descricao: editVendaForm.querySelector('#edit-descricao').value,
+                    categoria: editVendaForm.querySelector('#edit-categoria').value,
+                    valor: parseFloat(editVendaForm.querySelector('#edit-valor').value),
+                    pagamento: editVendaForm.querySelector('#edit-pagamento').value,
+                    vendaGrupo: editVendaForm.querySelector('#edit-vendaGrupo').value,
+                };
+                try {
+                    const vendaRef = doc(db, 'bazar', BAZAR_ID, 'vendas', vendaId);
+                    await updateDoc(vendaRef, vendaAtualizada);
+                    editSaleModal.classList.add('hidden');
+                } catch (error) {
+                    console.error("Erro ao atualizar a venda:", error);
+                    alert("Não foi possível salvar as alterações.");
+                }
+            };
+            
+            const handleExportPdf = () => {
+                 let content, fileNameDatePart;
+                if (!viewDashboardMensal.classList.contains('hidden')) {
+                    content = document.getElementById('pdf-content-mensal');
+                    const [year, month] = mesFiltro.value.split('-');
+                    const monthName = new Date(year, month - 1, 1).toLocaleString('pt-BR', { month: 'long' });
+                    fileNameDatePart = `Relatorio_Mensal_${monthName}_${year}`;
+                } else if (!viewDashboardDiario.classList.contains('hidden')) {
+                    content = document.getElementById('pdf-content-diario');
+                    const [year, month, day] = dailyDateFilter.value.split('-');
+                    fileNameDatePart = `Relatorio_Diario_${day}-${month}-${year}`;
+                }
+                 else { return; }
+
+                const { jsPDF } = window.jspdf;
+                html2canvas(content, { scale: 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--background-soft').trim() }).then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    const pdf = new jsPDF('p', 'mm', 'a4');
+                    const pdfWidth = pdf.internal.pageSize.getWidth();
+                    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+                    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+                    pdf.save(`${fileNameDatePart}.pdf`);
+                });
+            };
+
+            const handleCategoriaChange = (e) => {
+                novaCategoriaDiv.classList.toggle('hidden', e.target.value !== 'add_new');
+                if (e.target.value === 'add_new') novaCategoriaInput.focus();
+            };
+
+            const handleSaveCategoria = async () => {
+                const novaCat = novaCategoriaInput.value.trim();
+                if (novaCat && !categorias.find(c => c.toLowerCase() === novaCat.toLowerCase())) {
+                    const novasCategorias = [...categorias, novaCat].sort();
+                    try {
+                        await updateDoc(doc(db, 'bazar', BAZAR_ID), { categorias: novasCategorias });
+                        novaCategoriaInput.value = '';
+                        novaCategoriaDiv.classList.add('hidden');
+                        renderCategorias(novaCat, categoriaSelect);
+                    } catch (error) { alert("Não foi possível salvar a nova categoria."); }
+                } else alert(novaCat ? 'Essa categoria já existe.' : 'O nome da categoria não pode estar vazio.');
+            };
+
+            const switchTab = (activeTab) => {
+                const tabs = ['lancamentos', 'dashboard-diario', 'dashboard-mensal'];
+                tabs.forEach(tab => {
+                    const isCurrent = tab === activeTab;
+                    const tabElement = document.getElementById(`tab-${tab}`);
+                    const viewElement = document.getElementById(`view-${tab}`);
+                    if (tabElement && viewElement) {
+                        tabElement.classList.toggle('active-tab', isCurrent);
+                        tabElement.classList.toggle('text-gray-500', !isCurrent);
+                        viewElement.classList.toggle('hidden', !isCurrent);
+                    }
+                });
+
+                const isDashboardVisible = activeTab.includes('dashboard');
+                exportPdfBtn.style.display = isDashboardVisible ? 'flex' : 'none';
+                
+                if (activeTab === 'dashboard-diario') updateDashboardDiario();
+                if (activeTab === 'dashboard-mensal') updateDashboardMensal();
+            };
+
+            const setDefaultDates = () => {
+                const today = new Date().toISOString().split('T')[0];
+                form.data.value = today;
+                historyDateFilter.value = today;
+                dailyDateFilter.value = today;
+                if (!mesFiltro.value) {
+                    mesFiltro.value = today.substring(0, 7);
+                }
+            };
+            
+            // --- Event Listeners ---
+            form.addEventListener('submit', handleFormSubmit);
+            tableBody.addEventListener('click', handleTableClick);
+            editVendaForm.addEventListener('submit', handleUpdateSubmit);
+            cancelEditBtn.addEventListener('click', () => editSaleModal.classList.add('hidden'));
+            
+            mesFiltro.addEventListener('change', updateDashboardMensal);
+            dailyDateFilter.addEventListener('change', updateDashboardDiario);
+            historyDateFilter.addEventListener('change', (e) => {
+                selectedHistoryDate = e.target.value;
+                renderTable();
+            });
+
+            tabLancamentos.addEventListener('click', () => switchTab('lancamentos'));
+            tabDashboardDiario.addEventListener('click', () => switchTab('dashboard-diario'));
+            tabDashboardMensal.addEventListener('click', () => switchTab('dashboard-mensal'));
+
+            exportPdfBtn.addEventListener('click', handleExportPdf);
+            categoriaSelect.addEventListener('change', handleCategoriaChange);
+            salvarCategoriaBtn.addEventListener('click', handleSaveCategoria);
+        });
+    </script>
+</body>
+</html>
+
